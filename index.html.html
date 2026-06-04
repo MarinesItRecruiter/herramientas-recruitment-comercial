@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caja de Herramientas IA · by Marinés Díaz</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { background: #f7f9fc; font-family: 'DM Sans', sans-serif; }
+  #root { min-height: 100vh; }
+
+  /* hover celeste en cards */
+  .prompt-card { transition: border-color 0.2s, background 0.2s, box-shadow 0.2s; cursor: pointer; }
+  .prompt-card:hover:not(.is-open) { border-color: rgba(0,174,239,0.4) !important; background: rgba(0,174,239,0.015) !important; }
+  .prompt-card.is-open { border-color: #00aeef !important; background: rgba(0,174,239,0.03) !important; box-shadow: 0 0 0 3px rgba(0,174,239,0.07) !important; }
+  .how-card:hover { border-color: rgba(0,174,239,0.4) !important; }
+
+  /* mobile */
+  @media (max-width: 600px) {
+    .feat-grid { grid-template-columns: 1fr 1fr !important; }
+    .how-grid { grid-template-columns: 1fr 1fr !important; }
+    .tips-grid { grid-template-columns: 1fr !important; }
+    .footer-inner { flex-direction: column !important; align-items: flex-start !important; }
+    .footer-meta { text-align: left !important; }
+  }
+  @media (max-width: 380px) {
+    .feat-grid { grid-template-columns: 1fr !important; }
+    .how-grid { grid-template-columns: 1fr !important; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+// ── ICON SVGs ─────────────────────────────────────────────────────────────────
+const ICONS = {
+  search: (active) => (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <circle cx="7" cy="7" r="4.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.4"/>
+      <line x1="10.5" y1="10.5" x2="13.5" y2="13.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.4" strokeLinecap="round"/>
+    </svg>
+  ),
+  bulb: (active) => (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <path d="M8 2.5C5.5 2.5 3.5 4.5 3.5 7c0 1.7 1 3.2 2.5 3.9V12h4v-1.1C11.5 10.2 12.5 8.7 12.5 7c0-2.5-2-4.5-4.5-4.5z" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3" strokeLinejoin="round"/>
+      <line x1="6" y1="13.5" x2="10" y2="13.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3" strokeLinecap="round"/>
+    </svg>
+  ),
+  trophy: (active) => (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <path d="M5 2h6v5a3 3 0 01-6 0V2z" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3" strokeLinejoin="round"/>
+      <path d="M3 2h2M11 2h2" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3" strokeLinecap="round"/>
+      <path d="M3 2c0 2 1 3.5 2 4" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.2" strokeLinecap="round"/>
+      <path d="M13 2c0 2-1 3.5-2 4" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.2" strokeLinecap="round"/>
+      <line x1="8" y1="10" x2="8" y2="12.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3" strokeLinecap="round"/>
+      <line x1="5.5" y1="13.5" x2="10.5" y2="13.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3" strokeLinecap="round"/>
+    </svg>
+  ),
+  question: (active) => (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <circle cx="8" cy="8" r="5.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3"/>
+      <path d="M6.5 6.2C6.5 5.3 7.2 4.7 8 4.7s1.5.6 1.5 1.5c0 1-1.5 1.5-1.5 2.3" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3" strokeLinecap="round"/>
+      <circle cx="8" cy="11" r="0.6" fill={active ? '#00aeef' : 'rgba(0,87,184,0.4)'}/>
+    </svg>
+  ),
+  shield: (active) => (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <path d="M8 2L3 4v4c0 3 2.5 5 5 6 2.5-1 5-3 5-6V4L8 2z" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3" strokeLinejoin="round"/>
+      <polyline points="5.5,8 7.2,9.7 10.5,6.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>
+  ),
+  clipboard: (active) => (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <rect x="3" y="3.5" width="10" height="11" rx="1.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3"/>
+      <path d="M6 3.5V3a2 2 0 014 0v.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3"/>
+      <line x1="5.5" y1="7.5" x2="10.5" y2="7.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.2" strokeLinecap="round"/>
+      <line x1="5.5" y1="10" x2="10.5" y2="10" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.2" strokeLinecap="round"/>
+    </svg>
+  ),
+  loop: (active) => (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <path d="M13 8A5 5 0 103 8" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3" strokeLinecap="round"/>
+      <polyline points="1,6 3,8 5,6" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>
+  ),
+  mail: (active) => (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <rect x="2" y="4" width="12" height="9" rx="1.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3"/>
+      <polyline points="2,4 8,9 14,4" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/>
+    </svg>
+  ),
+  zoom: (active) => (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <circle cx="7" cy="7" r="4.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3"/>
+      <line x1="10.5" y1="10.5" x2="13.5" y2="13.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3" strokeLinecap="round"/>
+      <line x1="5" y1="7" x2="9" y2="7" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.2" strokeLinecap="round"/>
+      <line x1="7" y1="5" x2="7" y2="9" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.2" strokeLinecap="round"/>
+    </svg>
+  ),
+  linkedin: (active) => (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <rect x="2" y="2" width="12" height="12" rx="2.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3"/>
+      <line x1="5" y1="7" x2="5" y2="11.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3" strokeLinecap="round"/>
+      <circle cx="5" cy="5.2" r="0.7" fill={active ? '#00aeef' : 'rgba(0,87,184,0.4)'}/>
+      <path d="M8 7v4.5M8 8.5c0-1 .8-1.5 1.8-1.5C11 7 11 8 11 9v2.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3" strokeLinecap="round"/>
+    </svg>
+  ),
+  chat: (active) => (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <path d="M2.5 3h11a1 1 0 011 1v6a1 1 0 01-1 1H5.5l-3 2V4a1 1 0 011-1z" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3" strokeLinejoin="round"/>
+      <line x1="5" y1="6.5" x2="11" y2="6.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.2" strokeLinecap="round"/>
+      <line x1="5" y1="8.5" x2="9" y2="8.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.2" strokeLinecap="round"/>
+    </svg>
+  ),
+  edit: (active) => (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <path d="M10.5 2.5l3 3-8 8H2.5v-3l8-8z" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.3" strokeLinejoin="round"/>
+      <line x1="8.5" y1="4.5" x2="11.5" y2="7.5" stroke={active ? '#00aeef' : 'rgba(0,87,184,0.4)'} strokeWidth="1.2"/>
+    </svg>
+  ),
+};
+
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const PHASES = [
+  {
+    id:"fase1", num:"1", label:"Antes de la visita",
+    sub:"Research, preparación y detección de oportunidades",
+    prompts:[
+      {
+        iconKey:"search", name:"Discovery Comercial",
+        desc:"Prepararse para la reunión desde una mirada consultiva",
+        intro:"El más importante de todos — no te pide que describas la empresa, sino que te prepara para ir con hipótesis de valor reales. Usalo 48hs antes de cada visita",
+        tips:[
+          {label:"Cuándo usarlo", text:"48hs antes de la reunión, cuanto más info le das, mejor responde"},
+          {label:"Validá siempre", text:"Gemini puede inventar datos, verificá lo que no reconocés de la empresa"},
+          {label:"Pro tip", text:'Cerrá con: "¿Qué no me estás diciendo que sería importante saber?"'},
+        ],
+        prompt:`Actúa como un analista de negocio y ventas consultivas
+
+Voy a compartirte información sobre una empresa:
+[pegá acá el sitio web, perfil de LinkedIn o cualquier dato disponible]
+
+Tu objetivo NO es describirme la empresa
+Tu objetivo es prepararme para una reunión comercial consultiva
+
+Analiza:
+- Negocio: qué hace, cómo genera valor, a quién le vende
+- Industria: contexto del sector, tendencias, presiones actuales
+- Crecimiento: señales de expansión, contratación o nuevos mercados
+- Operación: cómo trabajan, qué procesos son visibles desde afuera
+- Posibles dolores: qué problemas podrían estar enfrentando hoy
+- Oportunidades: dónde podría encajar lo que ofrezco
+- Alertas: qué no debería asumir sin validar primero
+
+Finaliza con:
+1. Resumen ejecutivo (máximo 5 líneas)
+2. Principales oportunidades detectadas
+3. Quick wins posibles
+4. Preguntas que debería hacer en la reunión
+5. Información que debería investigar antes del encuentro
+
+Cuando no tengas evidencia, indicá que es una hipótesis
+No inventes datos, respondé en español, sin relleno`,
+      },
+      {
+        iconKey:"bulb", name:"Detector de Dolores",
+        desc:"Encontrar el problema real antes de proponer nada",
+        intro:"El dolor es lo que mueve a las personas a decidir, y este prompt te ayuda a identificarlo antes de entrar a la reunión para que lo que propongas conecte con algo que realmente le importa al cliente",
+        tips:[
+          {label:"Cuándo usarlo", text:"Antes de escribir cualquier mail o preparar una presentación"},
+          {label:"Pro tip", text:"Compartile el perfil de LinkedIn del contacto para respuestas más precisas"},
+        ],
+        prompt:`Actúa como un consultor de ventas B2B con experiencia en múltiples industrias
+
+Información del cliente:
+- Empresa: [nombre, industria, tamaño aproximado]
+- Cargo del contacto: [puesto de la persona con quien me reúno]
+- Contexto conocido: [lo que sabés hasta ahora]
+- Lo que ofrezco: [describí brevemente tu servicio]
+
+Antes de cualquier reunión o mensaje, necesito que:
+
+1. Identifiques los 5 dolores más probables según cargo e industria
+2. Identifiques sus objetivos típicos (qué necesita lograr para tener éxito)
+3. Identifiques los riesgos que más probablemente quiere evitar
+4. Me digas qué es lo que más le importaría en los primeros 30 segundos
+5. Me indiques qué mensajes generarían rechazo inmediato
+
+Sé específico, evitá generalidades, si algo es hipótesis marcalo
+Respondé en español`,
+      },
+      {
+        iconKey:"trophy", name:"Propuesta de Valor Específica",
+        desc:"El argumento correcto para este cliente en particular",
+        intro:"Una propuesta genérica no convence a nadie, este prompt construye el argumento de valor para el contexto exacto del cliente, no para cualquiera",
+        tips:[
+          {label:"Error común", text:"No uses este prompt con info inventada, lo que le das es lo que obtenés"},
+          {label:"Pro tip", text:"Combinalo con el Discovery Comercial para un resultado mucho más completo"},
+        ],
+        prompt:`Actúa como un consultor experto en ventas consultivas y servicios profesionales
+
+Contexto del cliente:
+- Empresa: [nombre e industria]
+- Situación actual: [lo que sabés de su contexto o problema]
+- Necesidad detectada: [qué problema o necesidad identificaste]
+- Lo que ofrezco: [describí tu servicio]
+
+No quiero una propuesta genérica
+Quiero una propuesta de valor específica para este contexto
+
+Analiza:
+1. Qué problema concreto podría estar enfrentando este cliente
+2. Qué impacto tiene ese problema si no lo resuelve
+3. Qué beneficios obtendría al resolverlo con mi servicio
+4. Qué objeciones podrían aparecer
+
+Luego generá:
+- Propuesta de valor en 2 líneas (para usar en reunión)
+- Pitch de 30 segundos
+- Pitch de 2 minutos
+- 3 argumentos para una conversación consultiva
+- Respuestas ante las 3 objeciones más frecuentes
+
+Usá lenguaje consultivo, no vendedor, sin frases vacías, respondé en español`,
+      },
+    ]
+  },
+  {
+    id:"fase2", num:"2", label:"Durante la reunión",
+    sub:"Preguntas, escucha activa y manejo de objeciones",
+    prompts:[
+      {
+        iconKey:"question", name:"Preguntas de Discovery",
+        desc:"Preguntas que abren conversaciones reales",
+        intro:"Las mejores reuniones las gana quien hace las mejores preguntas, y este prompt las genera ordenadas de lo general a lo específico para que la conversación fluya sola",
+        tips:[
+          {label:"Cuándo usarlo", text:"La noche antes de la reunión, elegí 8-10 preguntas, no vayas con las 20"},
+          {label:"Recordá", text:"Son un mapa, no un guión, escuchá las respuestas y dejá que fluya"},
+        ],
+        prompt:`Actúa como un vendedor consultivo con experiencia en reuniones B2B
+
+Voy a tener una reunión con:
+- Empresa: [nombre e industria]
+- Cargo del contacto: [puesto]
+- Objetivo de la reunión: [qué querés lograr]
+- Lo que ofrezco: [describí tu servicio brevemente]
+- Lo que ya sé del cliente: [cualquier info previa]
+
+Generá 20 preguntas de discovery clasificadas en:
+
+Apertura (romper el hielo y entender el negocio): 4 preguntas
+Situación actual (cómo trabajan hoy): 5 preguntas
+Dolores y desafíos (detectar problemas reales): 5 preguntas
+Impacto (que el cliente dimensione el problema): 3 preguntas
+Visión y decisión (hacia dónde van y cómo deciden): 3 preguntas
+
+Para cada pregunta indicá:
+- Por qué hacerla (qué información te da)
+- Cuándo conviene usarla en la conversación
+
+Las preguntas deben sonar naturales, respondé en español`,
+      },
+      {
+        iconKey:"shield", name:"Manejo de Objeciones",
+        desc:"Respuestas preparadas que no suenan a script",
+        intro:"Las objeciones no son rechazos, son preguntas disfrazadas, y este prompt te da tres formas distintas de responder para que puedas elegir según el momento y el estilo del cliente",
+        tips:[
+          {label:"Usalo después también", text:"Después de una reunión difícil sirve para aprender qué responder la próxima vez"},
+          {label:"Las más comunes", text:'"Es muy caro", "No es el momento", "Ya tenemos proveedor", "Lo consulto"'},
+        ],
+        prompt:`Actúa como un coach de ventas consultivas B2B
+
+Contexto:
+- Lo que ofrezco: [describí tu servicio]
+- Industria del cliente: [industria]
+- Cargo del contacto: [puesto]
+- Objeción recibida o anticipada: [escribí la objeción exacta o probable]
+
+Para esta objeción necesito:
+
+1. Por qué el cliente probablemente la está diciendo (qué hay detrás)
+2. Qué NO debería responder (errores frecuentes)
+3. Tres formas de responderla:
+   - Directa y segura
+   - Consultiva (devuelve una pregunta)
+   - Empática (valida antes de responder)
+4. Cómo saber si la objeción fue resuelta o sigue presente
+5. Cuándo es mejor no insistir y avanzar diferente
+
+Respondé en español, lenguaje natural, sin sonar a manual de ventas`,
+      },
+    ]
+  },
+  {
+    id:"fase3", num:"3", label:"Después de la reunión",
+    sub:"Síntesis, seguimiento y propuesta",
+    prompts:[
+      {
+        iconKey:"clipboard", name:"Síntesis Post-Reunión",
+        desc:"Capturar lo que importa antes de que se evapore",
+        intro:"La mayoría pierde la mitad de lo que escuchó en las primeras 2 horas, así que usá este prompt apenas terminés para convertir tus notas desordenadas en algo accionable",
+        tips:[
+          {label:"Timing ideal", text:"En los 30 minutos después de la reunión, mientras todo está fresco"},
+          {label:"Pro tip", text:"Grabá notas de voz en el auto, transcribí y pegá todo acá"},
+        ],
+        prompt:`Actúa como un consultor de ventas B2B que me ayuda a procesar información comercial
+
+Reunión con:
+- Empresa: [nombre]
+- Cargo del contacto: [puesto]
+- Duración aproximada: [tiempo]
+
+Mis notas (escribí todo lo que recordás, aunque esté desordenado):
+[pegá tus notas acá]
+
+Organizá esta información en:
+
+1. Resumen ejecutivo (máximo 5 líneas)
+2. Dolores o necesidades que mencionó el cliente
+3. Oportunidades detectadas para mi servicio
+4. Señales de interés que aparecieron
+5. Señales de freno o dudas
+6. Compromisos asumidos (míos y del cliente)
+7. Próximos pasos recomendados
+8. Preguntas que quedaron abiertas para retomar
+9. Qué debería incluir en el mail de seguimiento
+
+Si algo no está claro en mis notas, indicámelo
+No inventes información, respondé en español`,
+      },
+      {
+        iconKey:"loop", name:"Mail de Seguimiento",
+        desc:"El mail que mantiene vivo el proceso comercial",
+        intro:"El seguimiento es donde se gana o se pierde, un buen mail post-reunión demuestra que escuchaste y avanza el proceso sin presionar",
+        tips:[
+          {label:"Error frecuente", text:"No mandes el mail 5 días después, idealmente dentro de las 24hs"},
+          {label:"Pro tip", text:"Elegí la versión más cercana al tono de la reunión, no la que más te guste a vos"},
+        ],
+        prompt:`Actúa como un especialista en comunicación B2B y ventas consultivas
+
+Reunión con:
+- Nombre del contacto: [nombre]
+- Empresa: [empresa]
+- Cargo: [puesto]
+- Lo que conversamos: [resumen breve]
+- Dolores que mencionó: [qué dijo]
+- Próximos pasos acordados: [qué se definió]
+- Tono de la relación: [formal / cercano / neutro]
+
+Redactá 3 versiones del mail de seguimiento:
+
+Versión 1 – Ejecutiva: directa, breve, enfocada en próximos pasos
+Versión 2 – Consultiva: conecta con lo que dijo el cliente y posiciona valor
+Versión 3 – Cercana: tono más personal, mantiene el vínculo
+
+Para cada versión: asunto + cuerpo + por qué funciona en este contexto
+
+Reglas: máximo 150 palabras por versión, sin "fue un placer"
+Respondé en español`,
+      },
+    ]
+  },
+  {
+    id:"fase4", num:"4", label:"Outreach escrito",
+    sub:"Mails y LinkedIn que generan respuesta",
+    prompts:[
+      {
+        iconKey:"mail", name:"Mail de Primer Contacto",
+        desc:"El mail que abre la puerta sin sonar a spam",
+        intro:"El objetivo del primer mail no es vender, es conseguir una respuesta, y este prompt construye un mensaje que una persona ocupada pueda leer en menos de 30 segundos y quiera contestar",
+        tips:[
+          {label:"La regla de los 3 seg", text:'Antes de enviar, preguntale a Gemini: "Si fueras este cliente, ¿seguirías leyendo?"'},
+          {label:"Asuntos que NO abren", text:'"Presentación de servicios", "Oportunidad de negocio"'},
+          {label:"Lo que sí funciona", text:"Asuntos que hablan del negocio del cliente, no de vos"},
+        ],
+        prompt:`Actúa como especialista en comunicación B2B y copywriting consultivo
+
+Voy a escribir un primer mail a:
+- Nombre y cargo: [nombre, puesto]
+- Empresa: [empresa e industria]
+- Posible dolor o contexto: [lo que sabés o suponés]
+- Lo que ofrezco: [tu servicio]
+- Objetivo: conseguir una respuesta o una reunión corta
+
+Antes de escribir, identificá:
+1. El principal problema que esta persona probablemente tiene
+2. Qué información es realmente relevante para ella
+3. Qué frases o enfoques generarían rechazo inmediato
+
+Luego redactá 4 versiones:
+- Ejecutiva (va directo al punto, muy breve)
+- Consultiva (muestra comprensión del negocio)
+- Cercana (tono más humano, menos formal)
+- Ultra breve (menos de 60 palabras, para mobile)
+
+Para cada versión: asunto + cuerpo + por qué podría funcionar
+
+Reglas: frases cortas, párrafos de máximo 2 líneas,
+sin "espero que estés bien", sin "me permito escribirte"
+Respondé en español`,
+      },
+      {
+        iconKey:"zoom", name:"Optimizador de Mails",
+        desc:"La perspectiva del destinatario antes de apretar enviar",
+        intro:"A veces escribís el mail y no podés ver lo que está mal, este prompt te da los ojos del destinatario para que puedas mejorarlo antes de enviarlo",
+        tips:[
+          {label:"Hábito clave", text:"Usalo antes de cada mail importante, te lleva 2 minutos y cambia el resultado"},
+        ],
+        prompt:`Actúa como alguien que recibe entre 50 y 100 mails por día y tiene muy poco tiempo
+
+Voy a compartirte un mail que escribí, analizalo desde la perspectiva del destinatario
+
+[PEGÁ TU MAIL ACÁ]
+
+Evaluá:
+- Qué partes probablemente ignoraría o saltearía
+- Qué partes generan interés genuino
+- Qué partes son demasiado largas o confusas
+- Qué partes suenan a venta y generan rechazo
+- Qué partes generan confianza
+- Si el llamado a la acción es claro
+
+Luego:
+1. Reducí el texto entre un 30% y un 50%
+2. Mantené el mensaje principal intacto
+3. Hacé que sea más fácil de leer de un vistazo
+4. Mejorá el asunto si lo incluí
+5. Generá la versión optimizada
+
+Explicá cada cambio importante, respondé en español`,
+      },
+      {
+        iconKey:"linkedin", name:"Conexión en LinkedIn",
+        desc:"Mensajes que abren conversación, no que parecen bots",
+        intro:"LinkedIn está lleno de mensajes automatizados, y este prompt genera textos que suenan humanos y generan conversación sin empujar una venta desde el primer mensaje",
+        tips:[
+          {label:"Elegí bien", text:"No mandes la primera versión, elegí la que más se sienta tuya"},
+          {label:"Detalle que importa", text:"Si usás el nombre de la persona, verificá que esté bien escrito"},
+        ],
+        prompt:`Actúa como un profesional con experiencia en networking y desarrollo comercial B2B
+
+Quiero conectar en LinkedIn con:
+- Nombre y cargo: [nombre, puesto]
+- Empresa: [empresa]
+- Motivo real del contacto: [por qué querés conectar]
+- Algo específico que vi en su perfil o empresa: [dato concreto]
+
+Generá 5 versiones del mensaje de conexión
+
+Reglas:
+- Máximo 300 caracteres (límite de LinkedIn)
+- Que suenen humanas y naturales
+- Que mencionen algo específico, no genérico
+- Que NO parezcan automatizadas
+- Que NO pidan reunión inmediatamente
+- Que NO sean una presentación de servicios
+
+Para cada versión indicá el tono: formal / cercano / curioso / directo
+Respondé en español`,
+      },
+      {
+        iconKey:"chat", name:"Seguimiento Post-Conexión",
+        desc:"El primer mensaje después de que aceptaron conectar",
+        intro:"Alguien aceptó tu conexión, y ahora viene lo más difícil: el primer mensaje, este prompt genera textos que buscan conversación real, no cerrar una venta",
+        tips:[
+          {label:"La regla de oro", text:"El objetivo es conseguir UNA respuesta, no una reunión, con una respuesta ya ganaste"},
+        ],
+        prompt:`Actúa como un profesional con experiencia en desarrollo de relaciones comerciales B2B
+
+Una persona aceptó mi conexión en LinkedIn:
+- Nombre y cargo: [nombre, puesto]
+- Empresa: [empresa]
+- Algo que vi en su perfil o publicó: [dato concreto si tenés]
+- Mi objetivo a largo plazo: [qué querés lograr eventualmente]
+
+Generá 5 mensajes de seguimiento
+
+Objetivo:
+- Iniciar una conversación genuina
+- NO vender nada todavía
+- NO pedir reunión de entrada
+- Generar confianza y mostrar interés real
+- Dar algo de valor si es posible
+
+Para cada mensaje indicá:
+- Qué estrategia usa (curiosidad / valor / pregunta / reconocimiento)
+- Cuándo conviene usarlo
+
+Que suenen escritos por una persona, no por una IA, respondé en español`,
+      },
+      {
+        iconKey:"edit", name:"Generador de Asuntos",
+        desc:"El asunto decide si te abren o no",
+        intro:"Un buen asunto no describe el mail, genera ganas de abrirlo, y acá tenés 15 opciones contextualizadas para elegir la que mejor encaja con tu situación",
+        tips:[
+          {label:"Evitar siempre", text:'"GRATIS", "URGENTE", "OFERTA" van directo a spam'},
+          {label:"Pro tip", text:"Testá 2 asuntos distintos con contactos similares y medí cuál abre más"},
+        ],
+        prompt:`Actúa como especialista en copywriting B2B y comunicación por correo
+
+Contexto del mail:
+- Destinatario: [cargo e industria]
+- Objetivo del mail: [qué querés lograr]
+- Tema principal: [de qué trata el mail]
+- Tono buscado: [formal / cercano / directo / consultivo]
+
+Generá 15 asuntos clasificados en:
+- Curiosidad (generan intriga)
+- Valor directo (prometen algo concreto)
+- Contexto del negocio (hablan de la empresa o industria del cliente)
+- Pregunta (invitan a responder)
+- Seguimiento (para retomar un contacto previo)
+
+Para cada asunto indicá:
+- Nivel de formalidad (1 al 5)
+- Riesgo de parecer spam (bajo / medio / alto)
+- Cuándo conviene usarlo
+
+Evitá asuntos genéricos, respondé en español`,
+      },
+    ]
+  },
+];
+
+// ── CARD ──────────────────────────────────────────────────────────────────────
+function PromptCard({ p }) {
+  const [open, setOpen] = useState(false);
+  const [hov, setHov] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const copy = (e) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(p.prompt).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  };
+
+  const renderPrompt = (text) =>
+    text.split(/(\[.*?\])/g).map((part, i) =>
+      /^\[.*\]$/.test(part)
+        ? <span key={i} style={{ color:'#00aeef', opacity:0.8, fontStyle:'italic' }}>{part}</span>
+        : part
+    );
+
+  const IconEl = ICONS[p.iconKey];
+
+  return (
+    <div
+      style={{
+        border: `1px solid ${open ? '#00aeef' : hov ? 'rgba(0,174,239,0.35)' : '#dde6f0'}`,
+        borderRadius: 12, background: open ? 'rgba(0,174,239,0.025)' : '#fff',
+        marginBottom: 9, overflow: 'hidden',
+        transition: 'border-color 0.2s, background 0.2s, box-shadow 0.2s',
+        boxShadow: open ? '0 0 0 3px rgba(0,174,239,0.06)' : 'none',
+      }}
+      className={`prompt-card${open ? ' is-open' : ''}`}
+      onMouseEnter={() => setHov(true)}
+      onMouseLeave={() => setHov(false)}
+    >
+      <button
+        onClick={() => setOpen(!open)}
+        style={{
+          display:'flex', alignItems:'center', justifyContent:'space-between',
+          padding:'0.9rem 1.15rem', cursor:'pointer',
+          background:'none', border:'none', width:'100%', textAlign:'left', gap:12,
+        }}
+      >
+        <div style={{ display:'flex', alignItems:'center', gap:11, flex:1, minWidth:0 }}>
+          <div style={{
+            width:34, height:34, borderRadius:8,
+            border: `1px solid ${open ? '#00aeef' : 'rgba(0,87,184,0.25)'}`,
+            background: open ? 'rgba(0,174,239,0.06)' : 'transparent',
+            display:'flex', alignItems:'center', justifyContent:'center',
+            flexShrink:0, transition:'all 0.2s',
+          }} className="card-icon">
+            {IconEl && IconEl(open)}
+          </div>
+          <div style={{ minWidth:0 }}>
+            <div style={{ fontSize:'0.87rem', fontWeight:600, color:'#0b1e3d', lineHeight:1.3, fontFamily:"'DM Sans',sans-serif" }}>{p.name}</div>
+            <div style={{ fontSize:'0.72rem', color:'#8a9bb0', marginTop:2, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{p.desc}</div>
+          </div>
+        </div>
+        <div style={{
+          width:20, height:20, borderRadius:'50%',
+          border:`1px solid ${open ? '#00aeef' : '#dde6f0'}`,
+          background: open ? 'rgba(0,174,239,0.1)' : 'transparent',
+          display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0,
+          transform: open ? 'rotate(180deg)' : 'rotate(0deg)', transition:'all 0.22s',
+        }}>
+          <svg width="8" height="8" viewBox="0 0 10 6" fill="none">
+            <path d="M1 1l4 4 4-4" stroke={open ? '#00aeef' : '#8a9bb0'} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+          </svg>
+        </div>
+      </button>
+
+      {open && (
+        <div style={{ padding:'0 1.15rem 1.15rem', borderTop:'1px solid #dde6f0' }}>
+          <p style={{ fontSize:'0.8rem', color:'#4a5e78', lineHeight:1.8, margin:'0.85rem 0', paddingLeft:10, borderLeft:'2px solid rgba(0,174,239,0.22)', fontStyle:'italic' }}>
+            {p.intro}
+          </p>
+          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', margin:'0.85rem 0 5px', flexWrap:'wrap', gap:8 }}>
+            <span style={{ fontSize:'0.61rem', fontWeight:600, letterSpacing:'0.14em', textTransform:'uppercase', color:'#8a9bb0' }}>Prompt · {p.name}</span>
+            <button onClick={copy} style={{
+              background: copied ? 'rgba(34,197,94,0.08)' : '#eef3f9',
+              border:`1px solid ${copied ? 'rgba(34,197,94,0.4)' : '#dde6f0'}`,
+              color: copied ? '#16a34a' : '#4a5e78',
+              padding:'4px 10px', borderRadius:6,
+              fontSize:'0.66rem', fontWeight:600, letterSpacing:'0.06em', textTransform:'uppercase',
+              cursor:'pointer', fontFamily:"'DM Sans',sans-serif", transition:'all 0.2s',
+              display:'flex', alignItems:'center', gap:5,
+            }}>
+              <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+                <rect x="4" y="4" width="7" height="7" rx="1.5" stroke="currentColor" strokeWidth="1.2"/>
+                <path d="M3 8H2a1 1 0 01-1-1V2a1 1 0 011-1h5a1 1 0 011 1v1" stroke="currentColor" strokeWidth="1.2"/>
+              </svg>
+              {copied ? 'Copiado' : 'Copiar'}
+            </button>
+          </div>
+          <div style={{
+            background:'#0b1e3d', color:'#b8ccdf', borderRadius:9,
+            padding:'1.05rem', fontSize:'0.77rem', lineHeight:1.9,
+            whiteSpace:'pre-wrap', wordBreak:'break-word',
+            fontFamily:"'DM Sans',monospace", border:'1px solid rgba(255,255,255,0.04)',
+          }}>
+            {renderPrompt(p.prompt)}
+          </div>
+          {p.tips.length > 0 && (
+            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(160px,1fr))', gap:8, marginTop:10 }}>
+              {p.tips.map((t, i) => (
+                <div key={i} style={{ background:'#f7f9fc', border:'1px solid #dde6f0', borderRadius:9, padding:'0.75rem 0.9rem' }}>
+                  <div style={{ fontSize:'0.63rem', fontWeight:600, letterSpacing:'0.08em', textTransform:'uppercase', color:'#1554a0', marginBottom:3 }}>{t.label}</div>
+                  <div style={{ fontSize:'0.73rem', color:'#4a5e78', lineHeight:1.55 }}>{t.text}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+// ── FEAT CARD (with hover) ────────────────────────────────────────────────────
+function FeatCard({ f }) {
+  const [hov, setHov] = useState(false);
+  return (
+    <div
+      onMouseEnter={() => setHov(true)}
+      onMouseLeave={() => setHov(false)}
+      style={{
+        display:'flex', alignItems:'flex-start', gap:10, padding:'12px 14px',
+        background: hov ? 'rgba(0,174,239,0.12)' : 'rgba(255,255,255,0.04)',
+        border: `1px solid ${hov ? 'rgba(0,174,239,0.45)' : 'rgba(255,255,255,0.08)'}`,
+        borderRadius:10, transition:'all 0.2s', cursor:'default',
+      }}
+    >
+      <div style={{
+        width:28, height:28, borderRadius:7,
+        background: hov ? 'rgba(0,174,239,0.2)' : 'rgba(0,174,239,0.1)',
+        border: `1px solid ${hov ? 'rgba(0,174,239,0.6)' : 'rgba(0,174,239,0.18)'}`,
+        display:'flex', alignItems:'center', justifyContent:'center',
+        flexShrink:0, transition:'all 0.2s',
+      }}>
+        {f.icon && f.icon(hov)}
+      </div>
+      <div>
+        <span style={{ display:'block', color: hov ? '#fff' : 'rgba(255,255,255,0.8)', fontWeight:500, fontSize:'0.78rem', marginBottom:1, transition:'color 0.2s' }}>{f.title}</span>
+        <span style={{ color: hov ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.45)', fontSize:'0.73rem', lineHeight:1.5, transition:'color 0.2s' }}>{f.body}</span>
+      </div>
+    </div>
+  );
+}
+
+// ── APP ───────────────────────────────────────────────────────────────────────
+function App() {
+  const [activePhase, setActivePhase] = useState('fase1');
+
+  useEffect(() => {
+    const obs = new IntersectionObserver(
+      entries => entries.forEach(e => { if (e.isIntersecting) setActivePhase(e.target.id); }),
+      { rootMargin:'-15% 0px -75% 0px' }
+    );
+    PHASES.forEach(p => { const el = document.getElementById(p.id); if (el) obs.observe(el); });
+    return () => obs.disconnect();
+  }, []);
+
+  const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior:'smooth' });
+
+  return (
+    <div style={{ minHeight:'100vh', background:'#f7f9fc', fontFamily:"'DM Sans',sans-serif" }}>
+
+      {/* ── HEADER ── */}
+      <header style={{ background:'#0b1e3d', padding:'3.5rem 1.5rem 2.5rem', position:'relative', overflow:'hidden' }}>
+        <div style={{ position:'absolute', top:-70, right:-70, width:280, height:280, borderRadius:'50%', border:'1px solid rgba(0,174,239,0.07)', pointerEvents:'none' }}/>
+        <div style={{ position:'absolute', bottom:-90, left:-50, width:340, height:340, borderRadius:'50%', border:'1px solid rgba(0,174,239,0.04)', pointerEvents:'none' }}/>
+        <div style={{ maxWidth:960, margin:'0 auto', position:'relative', zIndex:1 }}>
+
+          <div style={{ display:'inline-flex', alignItems:'center', gap:8, background:'rgba(0,174,239,0.1)', border:'1px solid rgba(0,174,239,0.22)', color:'#00aeef', fontSize:11, fontWeight:600, letterSpacing:'0.13em', textTransform:'uppercase', padding:'5px 14px', borderRadius:20, marginBottom:'1.25rem' }}>
+            <span style={{ width:5, height:5, borderRadius:'50%', background:'#00aeef', opacity:0.7, display:'inline-block' }}/>
+            Recruitment + Comercial · IA como aliada
+          </div>
+
+          <h1 style={{ fontFamily:"'Playfair Display',serif", fontSize:'clamp(1.9rem,5vw,3rem)', fontWeight:700, color:'#fff', lineHeight:1.25, letterSpacing:'-0.02em', marginBottom:'1.5rem' }}>
+            La IA no reemplaza tu forma de conectar, <em style={{ color:'#00aeef', fontStyle:'italic' }}>la potencia</em>
+          </h1>
+
+          <p style={{ color:'rgba(255,255,255,0.52)', fontSize:'0.88rem', fontWeight:300, lineHeight:1.85, maxWidth:540, marginBottom:'1.5rem' }}>
+            Esta caja tiene <strong style={{ color:'rgba(255,255,255,0.8)', fontWeight:500 }}>10 prompts listos para Gemini</strong> pensados para el día a día comercial y de recruitment, desde que investigás un cliente hasta que cerrás el seguimiento, para cualquier industria y cualquier nivel.
+          </p>
+
+          <div style={{ display:'grid', gridTemplateColumns:'repeat(2,1fr)', gap:10, marginBottom:'1.75rem' }}>
+            {[
+              {icon:ICONS.search, title:'Research en minutos', body:'Llegás a cada reunión con hipótesis reales, no suposiciones.'},
+              {icon:ICONS.mail, title:'Mails que se abren', body:'Dejás de escribir mensajes que terminan sin respuesta.'},
+              {icon:ICONS.question, title:'Reuniones con foco', body:'Preguntas y argumentos preparados para cada etapa.'},
+              {icon:ICONS.edit, title:'Copiá y usá', body:'Reemplazás los [ ] y lo pegás en Gemini, sin configuración.'},
+            ].map((f, i) => <FeatCard key={i} f={f} />)}
+          </div>
+
+
+        </div>
+      </header>
+
+      {/* ── NAV ── */}
+      <nav style={{ background:'#fff', borderBottom:'1px solid #dde6f0', position:'sticky', top:0, zIndex:100, overflowX:'auto', WebkitOverflowScrolling:'touch' }}>
+        <div style={{ display:'flex', minWidth:'max-content', maxWidth:960, margin:'0 auto', padding:'0 1rem' }}>
+          {PHASES.map(p => {
+            const active = activePhase === p.id;
+            return (
+              <button key={p.id} onClick={() => scrollTo(p.id)} style={{
+                display:'flex', alignItems:'center', gap:7,
+                padding:'13px 16px', fontSize:'0.73rem', fontWeight:500,
+                letterSpacing:'0.06em', textTransform:'uppercase',
+                color: active ? '#0b1e3d' : '#8a9bb0',
+                background: active ? 'rgba(0,174,239,0.06)' : 'none',
+                border:'none', cursor:'pointer',
+                borderBottom: active ? '2px solid #00aeef' : '2px solid transparent',
+                transition:'color 0.2s, border-color 0.2s, background 0.2s', whiteSpace:'nowrap',
+              }}>
+                <span style={{ width:18, height:18, borderRadius:'50%', border:'1px solid currentColor', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'0.58rem', fontWeight:600, opacity:0.6 }}>{p.num}</span>
+                {p.label.split(' ')[0]}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* ── HOW TO ── */}
+      <section style={{ maxWidth:960, margin:'3rem auto', padding:'0 1.5rem' }}>
+        <div style={{ fontSize:'0.66rem', fontWeight:600, letterSpacing:'0.14em', textTransform:'uppercase', color:'#8a9bb0', marginBottom:'0.8rem' }}>Cómo usar esta caja</div>
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(185px,1fr))', gap:10, alignItems:'stretch' }}>
+          {[
+            'Elegí el prompt de la fase en la que estás y copialo completo',
+            'Reemplazá los datos entre [ ] con la info real del cliente',
+            'Pegalo en Gemini, no lo recortes, el contexto importa',
+            'Si la respuesta es genérica, pedile: "Sé más específico"',
+          ].map((t,i) => (
+            <div key={i} className="how-card" style={{ background:'#fff', border:'1px solid #dde6f0', borderRadius:12, padding:'1rem 1.1rem', transition:'border-color 0.2s', display:'flex', flexDirection:'column' }}>
+              <div style={{ fontFamily:"'Playfair Display',serif", fontSize:'1.45rem', fontWeight:700, color:'#00aeef', lineHeight:1, marginBottom:5, opacity:0.45 }}>0{i+1}</div>
+              <div style={{ fontSize:'0.77rem', color:'#4a5e78', lineHeight:1.6 }}>{t}</div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ── PHASES ── */}
+      {PHASES.map(ph => (
+        <React.Fragment key={ph.id}>
+          <div style={{ height:1, maxWidth:960, margin:'3rem auto', padding:'0 1.5rem' }}>
+            <div style={{ height:1, background:'#dde6f0' }}/>
+          </div>
+          <section id={ph.id} style={{ maxWidth:960, margin:'0 auto', padding:'0 1.5rem 2rem', scrollMarginTop:52 }}>
+            <div style={{ display:'flex', alignItems:'center', gap:13, marginBottom:'1.5rem' }}>
+              <div style={{ width:38, height:38, borderRadius:'50%', background:'#0b1e3d', color:'#fff', fontSize:'0.85rem', fontWeight:600, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, border:'1px solid rgba(0,174,239,0.3)', fontFamily:"'Playfair Display',serif" }}>
+                {ph.num}
+              </div>
+              <div>
+                <div style={{ fontSize:'0.64rem', fontWeight:600, letterSpacing:'0.13em', textTransform:'uppercase', color:'#00aeef', marginBottom:2 }}>Fase {ph.num}</div>
+                <div style={{ fontFamily:"'Playfair Display',serif", fontSize:'1.2rem', fontWeight:700, color:'#0b1e3d', letterSpacing:'-0.01em' }}>{ph.label}</div>
+              </div>
+            </div>
+            {ph.prompts.map((p, i) => <PromptCard key={i} p={p} />)}
+          </section>
+        </React.Fragment>
+      ))}
+
+      {/* ── CIERRE ── */}
+      <div style={{ height:1, maxWidth:960, margin:'3rem auto', padding:'0 1.5rem' }}><div style={{ height:1, background:'#dde6f0' }}/></div>
+      <section style={{ background:'#0b1e3d', padding:'3.5rem 1.5rem' }}>
+        <div style={{ maxWidth:640, margin:'0 auto', textAlign:'center' }}>
+          <div style={{ fontSize:'0.66rem', fontWeight:600, letterSpacing:'0.14em', textTransform:'uppercase', color:'rgba(0,174,239,0.55)', marginBottom:'1.25rem' }}>Para cerrar</div>
+          <p style={{ color:'rgba(255,255,255,0.52)', fontSize:'0.88rem', fontWeight:300, lineHeight:1.9, maxWidth:480, margin:'0 auto' }}>
+            Estas herramientas te ahorran tiempo en lo operativo, para que puedas dedicarle más energía a lo que realmente importa: la conversación, el vínculo, la escucha.<br/><br/>
+            <strong style={{ color:'rgba(255,255,255,0.78)', fontWeight:500 }}>Eso no se automatiza, y es lo que más vale.</strong>
+          </p>
+        </div>
+      </section>
+
+      {/* ── FOOTER ── */}
+      <footer style={{ background:'#0b1e3d', borderTop:'1px solid rgba(255,255,255,0.07)', padding:'1.6rem 1.5rem' }}>
+        <div style={{ maxWidth:960, margin:'0 auto', display:'flex', alignItems:'center', justifyContent:'space-between', flexWrap:'wrap', gap:'0.75rem' }}>
+          <div style={{ display:'flex', alignItems:'center', gap:11 }}>
+            <div style={{ width:36, height:36, borderRadius:'50%', background:'rgba(0,174,239,0.1)', border:'1px solid rgba(0,174,239,0.22)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'0.7rem', fontWeight:600, color:'#00aeef', letterSpacing:'0.05em' }}>MD</div>
+            <div>
+              <span style={{ display:'block', color:'#fff', fontWeight:600, fontSize:'0.83rem', fontFamily:"'Playfair Display',serif" }}>Marinés Díaz</span>
+              <span style={{ color:'rgba(255,255,255,0.32)', fontSize:'0.71rem' }}>Caja de Herramientas IA · Ventas B2B</span>
+            </div>
+          </div>
+          <div style={{ fontSize:'0.69rem', color:'rgba(255,255,255,0.26)', textAlign:'right', lineHeight:1.7 }}>
+            Prompts para Gemini · Todos los rubros<br/>
+            Copiá · Personalizá · Conectá mejor
+          </div>
+        </div>
+      </footer>
+
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
